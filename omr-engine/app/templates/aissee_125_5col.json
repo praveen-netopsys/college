@@ -1,0 +1,46 @@
+{
+  "templateId": "aissee_125_5col",
+  "name": "125-Question 5-Column OMR Sheet",
+  "canonicalWidth": 1200,
+  "canonicalHeight": 1700,
+  "options": ["A", "B", "C", "D"],
+  "digits": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"],
+  "thresholds": {
+    "markedRatio": 0.42,
+    "ambiguousDelta": 0.08
+  },
+  "rollNumberGrid": {
+    "digitsCount": 11,
+    "startX": 0.148,
+    "colStepX": 0.0235,
+    "startY": 0.278,
+    "rowStepY": 0.0155,
+    "bubbleRadius": 0.0085
+  },
+  "centreCodeGrid": {
+    "digitsCount": 4,
+    "startX": 0.443,
+    "colStepX": 0.0235,
+    "startY": 0.278,
+    "rowStepY": 0.0155,
+    "bubbleRadius": 0.0085
+  },
+  "bookletCodeGrid": {
+    "digitsCount": 7,
+    "startX": 0.591,
+    "colStepX": 0.0235,
+    "startY": 0.278,
+    "rowStepY": 0.0155,
+    "bubbleRadius": 0.0085
+  },
+  "answerGrid": {
+    "totalQuestions": 125,
+    "columns": 5,
+    "questionsPerColumn": 25,
+    "columnStartXs": [0.163, 0.326, 0.491, 0.655, 0.819],
+    "optionStepX": 0.0215,
+    "startY": 0.531,
+    "rowStepY": 0.0154,
+    "bubbleRadius": 0.0082
+  }
+}
