@@ -1,9 +1,30 @@
-node_modules
-dist
+# Dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Environment files
 .env
 .env.local
-__pycache__
-*.pyc
-.venv
-scanner_inbox/*
-!scanner_inbox/.gitkeep
+.env.*.local
+server/.env
+client/.env
+omr-engine/.env
+
+# Build outputs
+dist/
+server/dist/
+client/dist/
+*.tsbuildinfo
+
+# Runtime & scanner inbox
+omr-engine/scanner_inbox/*
+!omr-engine/scanner_inbox/.gitkeep
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
