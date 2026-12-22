@@ -60,8 +60,13 @@ app.use('/api/v1/users', usersRoutes);
 app.use('/api/v1/audit', auditRoutes);
 app.use('/api/v1/omr', omrRoutes);
 
-const clientDistPath = path.resolve(__dirname, '../../../client/dist');
-if (fs.existsSync(clientDistPath)) {
+const clientDistCandidates = [
+  path.resolve(__dirname, '../../client/dist'),
+  path.resolve(process.cwd(), 'client/dist'),
+];
+const clientDistPath = clientDistCandidates.find((p) => fs.existsSync(path.join(p, 'index.html')));
+
+if (clientDistPath) {
   app.use(express.static(clientDistPath));
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api')) {
