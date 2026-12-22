@@ -6,7 +6,14 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 dotenv.config();
 
 const envSchema = z.object({
-  PORT: z.coerce.number().default(5000),
+  PORT: z
+    .string()
+    .optional()
+    .transform((val) => {
+      if (!val || val.trim() === '') return 5000;
+      const num = Number(val);
+      return Number.isFinite(num) ? num : val;
+    }),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   JWT_ACCESS_SECRET: z.string().min(16, 'JWT_ACCESS_SECRET must be at least 16 chars'),
