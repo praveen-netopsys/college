@@ -16,6 +16,7 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
+import campusBg from '../../assets/campus-bg.jpg';
 import { apiClient } from '../../api/client';
 import { useAuthStore } from '../../store/authStore';
 
@@ -78,7 +79,7 @@ export function LoginPage() {
       {/* Campus Background Image with Subtle Blend */}
       <div
         className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-95"
-        style={{ backgroundImage: "url('/campus-bg.jpg')" }}
+        style={{ backgroundImage: `url(${campusBg})` }}
       />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#F8FAFC]/80 via-[#F8FAFC]/20 to-[#E8F0FE]/55" />
 

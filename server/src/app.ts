@@ -67,6 +67,7 @@ const clientDistCandidates = [
 const clientDistPath = clientDistCandidates.find((p) => fs.existsSync(path.join(p, 'index.html')));
 
 if (clientDistPath) {
+  app.use('/client/dist', express.static(clientDistPath));
   app.use(express.static(clientDistPath));
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api')) {
