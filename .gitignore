@@ -14,7 +14,6 @@ client/.env
 omr-engine/.env
 
 # Build outputs
-server/dist/
 *.tsbuildinfo
 
 # Runtime & scanner inbox

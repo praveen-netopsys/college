@@ -5,10 +5,20 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.env = void 0;
 const dotenv_1 = __importDefault(require("dotenv"));
+const path_1 = __importDefault(require("path"));
 const zod_1 = require("zod");
+dotenv_1.default.config({ path: path_1.default.resolve(__dirname, '../../.env') });
 dotenv_1.default.config();
 const envSchema = zod_1.z.object({
-    PORT: zod_1.z.coerce.number().default(5000),
+    PORT: zod_1.z
+        .string()
+        .optional()
+        .transform((val) => {
+        if (!val || val.trim() === '')
+            return 5000;
+        const num = Number(val);
+        return Number.isFinite(num) ? num : val;
+    }),
     NODE_ENV: zod_1.z.enum(['development', 'production', 'test']).default('development'),
     DATABASE_URL: zod_1.z.string().min(1, 'DATABASE_URL is required'),
     JWT_ACCESS_SECRET: zod_1.z.string().min(16, 'JWT_ACCESS_SECRET must be at least 16 chars'),
