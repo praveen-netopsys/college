@@ -10,7 +10,7 @@ import { validate } from '../../middleware/validate.middleware';
 const router = Router();
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 15 * 1024 * 1024 },
+  limits: { fileSize: 25 * 1024 * 1024 },
 });
 
 router.use(authenticate, authorize(Role.ADMIN, Role.FACULTY));
@@ -18,10 +18,10 @@ router.use(authenticate, authorize(Role.ADMIN, Role.FACULTY));
 const createKeySchema = z.object({
   name: z.string().min(3),
   examScheduleId: z.string().optional(),
-  templateId: z.string().default('aissee_125_5col'),
-  totalQuestions: z.coerce.number().int().positive().default(125),
-  correctMarks: z.coerce.number().nonnegative().default(4),
-  negativeMarks: z.coerce.number().nonnegative().default(1),
+  templateId: z.string().default('vizag_sainik_200_5col'),
+  totalQuestions: z.coerce.number().int().positive().default(200),
+  correctMarks: z.coerce.number().nonnegative().default(1),
+  negativeMarks: z.coerce.number().nonnegative().default(0),
   unattemptedMarks: z.coerce.number().default(0),
   sets: z
     .array(
@@ -43,6 +43,7 @@ router.post('/keys', validate(createKeySchema), controller.createKey);
 router.delete('/keys/:id', controller.removeKey);
 router.post('/evaluate', upload.single('file'), controller.evaluate);
 router.get('/evaluations', controller.listEvaluations);
+router.patch('/evaluations/:id/verify', controller.verifyEvaluation);
 router.delete('/evaluations/:id', controller.removeEvaluation);
 router.get('/evaluations/export', controller.exportEvaluations);
 

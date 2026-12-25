@@ -1,11 +1,22 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.invalidateDashboardCache = invalidateDashboardCache;
 exports.getAdminDashboard = getAdminDashboard;
 exports.getFacultyDashboard = getFacultyDashboard;
 exports.getStudentDashboard = getStudentDashboard;
 const prisma_1 = require("../../config/prisma");
 const client_1 = require("@prisma/client");
+const dashboardCache = new Map();
+const CACHE_TTL_MS = 30_000;
+function invalidateDashboardCache() {
+    dashboardCache.clear();
+}
 async function getAdminDashboard(academicYearId) {
+    const cacheKey = `admin:${academicYearId || 'all'}`;
+    const cached = dashboardCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+        return cached.data;
+    }
     const ayFilter = academicYearId ? { academicYearId } : {};
     const [totalStudents, activeFaculty, totalCourses, totalDepartments, ledgerAgg, feeHeadAgg, departments, transactions, attendanceRecords, upcomingExams, announcements, recentAuditLogs,] = await Promise.all([
         prisma_1.prisma.student.count({ where: { status: 'ACTIVE', ...ayFilter } }),
@@ -26,12 +37,15 @@ async function getAdminDashboard(academicYearId) {
         prisma_1.prisma.feeTransaction.findMany({
             where: { status: 'SUCCESS' },
             orderBy: { paidAt: 'desc' },
-            take: 100,
+            take: 40,
             include: {
                 student: { include: { user: { select: { fullName: true } } } },
             },
         }),
-        prisma_1.prisma.attendanceRecord.findMany({ select: { status: true } }),
+        prisma_1.prisma.attendanceRecord.groupBy({
+            by: ['status'],
+            _count: { _all: true },
+        }),
         prisma_1.prisma.examSchedule.findMany({
             orderBy: { examDate: 'asc' },
             take: 4,
@@ -42,21 +56,26 @@ async function getAdminDashboard(academicYearId) {
         }),
         prisma_1.prisma.announcement.findMany({
             orderBy: [{ isPinned: 'desc' }, { publishedAt: 'desc' }],
-            take: 5,
+            take: 4,
             include: { publishedBy: { select: { fullName: true } } },
         }),
         prisma_1.prisma.auditLog.findMany({
             orderBy: { createdAt: 'desc' },
-            take: 6,
+            take: 5,
         }),
     ]);
     const totalCollected = Number(ledgerAgg._sum.totalPaid ?? 0);
     const totalPending = Number(ledgerAgg._sum.balance ?? 0);
     const totalDue = Number(ledgerAgg._sum.totalDue ?? 0);
-    const presentCount = attendanceRecords.filter((r) => r.status === 'PRESENT' || r.status === 'LATE').length;
-    const attendanceRate = attendanceRecords.length > 0
-        ? Math.round((presentCount / attendanceRecords.length) * 1000) / 10
-        : 0;
+    let totalAtt = 0;
+    let presentCount = 0;
+    for (const grp of attendanceRecords) {
+        totalAtt += grp._count._all;
+        if (grp.status === 'PRESENT' || grp.status === 'LATE') {
+            presentCount += grp._count._all;
+        }
+    }
+    const attendanceRate = totalAtt > 0 ? Math.round((presentCount / totalAtt) * 1000) / 10 : 0;
     // Monthly collection aggregation
     const monthlyMap = new Map();
     const modeMap = new Map();
@@ -107,7 +126,7 @@ async function getAdminDashboard(academicYearId) {
             percentage: Math.round((otherTotal / feeHeadSum) * 1000) / 10,
         },
     ];
-    return {
+    const payload = {
         kpis: {
             totalStudents,
             activeFaculty,
@@ -139,6 +158,8 @@ async function getAdminDashboard(academicYearId) {
         announcements,
         recentActivity: recentAuditLogs,
     };
+    dashboardCache.set(cacheKey, { data: payload, expiresAt: Date.now() + CACHE_TTL_MS });
+    return payload;
 }
 async function getFacultyDashboard(userId) {
     const faculty = await prisma_1.prisma.faculty.findUnique({

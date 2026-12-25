@@ -9,7 +9,7 @@ import {
   useFeeTransactions,
   usePrograms,
 } from '../../api/hooks';
-import { apiClient } from '../../api/client';
+import { apiClient, getApiErrorMessage } from '../../api/client';
 import { DataTable } from '../../components/ui/DataTable';
 import { Badge, statusBadgeVariant } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
@@ -26,6 +26,7 @@ export function FeesPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
+  const [actionError, setActionError] = useState('');
 
   const [collectModal, setCollectModal] = useState<StudentFeeLedger | null>(null);
   const [paymentAmount, setPaymentAmount] = useState('');
@@ -73,6 +74,7 @@ export function FeesPage() {
         remarks: remarks || undefined,
       }),
     onSuccess: () => {
+      setActionError('');
       queryClient.invalidateQueries({ queryKey: ['fee-ledgers'] });
       queryClient.invalidateQueries({ queryKey: ['fee-transactions'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
@@ -81,6 +83,7 @@ export function FeesPage() {
       setReferenceNo('');
       setRemarks('');
     },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Failed to record payment')),
   });
 
   const saveStructureMutation = useMutation({
@@ -89,16 +92,22 @@ export function FeesPage() {
         ? apiClient.patch(`/fees/structures/${editingStructId}`, structForm)
         : apiClient.post('/fees/structures', structForm),
     onSuccess: () => {
+      setActionError('');
       queryClient.invalidateQueries({ queryKey: ['fee-structures'] });
       queryClient.invalidateQueries({ queryKey: ['fee-ledgers'] });
       setStructModal(false);
       setEditingStructId(null);
     },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Failed to save fee structure')),
   });
 
   const deleteStructureMutation = useMutation({
     mutationFn: (id: string) => apiClient.delete(`/fees/structures/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['fee-structures'] }),
+    onSuccess: () => {
+      setActionError('');
+      queryClient.invalidateQueries({ queryKey: ['fee-structures'] });
+    },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Cannot delete fee structure')),
   });
 
   const downloadReceipt = async (txId: string, receiptNo: string) => {
@@ -269,7 +278,20 @@ export function FeesPage() {
             <button
               type="button"
               onClick={() => {
+                setActionError('');
                 setEditingStructId(null);
+                setStructForm({
+                  name: '',
+                  programId: programs?.[0]?.id ?? '',
+                  academicYearId: academicYears?.find((a) => a.isCurrent)?.id ?? academicYears?.[0]?.id ?? '',
+                  semesterNumber: 1,
+                  tuitionFee: 80000,
+                  labFee: 10000,
+                  libraryFee: 3000,
+                  examFee: 5000,
+                  otherFee: 2000,
+                  dueDate: new Date().toISOString().slice(0, 10),
+                });
                 setStructModal(true);
               }}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1D4ED8]"
@@ -279,6 +301,12 @@ export function FeesPage() {
           </div>
         )}
       </div>
+
+      {actionError && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
+          {actionError}
+        </div>
+      )}
 
       <div className="flex gap-2 border-b border-slate-200">
         {[

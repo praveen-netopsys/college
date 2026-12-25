@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useUsers } from '../../api/hooks';
-import { apiClient } from '../../api/client';
+import { apiClient, getApiErrorMessage } from '../../api/client';
 import { DataTable } from '../../components/ui/DataTable';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
@@ -14,6 +14,7 @@ export function UsersPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
+  const [actionError, setActionError] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -42,15 +43,21 @@ export function UsersPage() {
       await apiClient.post('/users', form);
     },
     onSuccess: () => {
+      setActionError('');
       queryClient.invalidateQueries({ queryKey: ['users'] });
       setModalOpen(false);
       setEditingUserId(null);
     },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Failed to save user')),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiClient.delete(`/users/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
+    onSuccess: () => {
+      setActionError('');
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+    },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Cannot delete user')),
   });
 
   const toggleStatusMutation = useMutation({
@@ -154,6 +161,12 @@ export function UsersPage() {
           <Plus className="h-4 w-4" /> Create Staff User
         </button>
       </div>
+
+      {actionError && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
+          {actionError}
+        </div>
+      )}
 
       <DataTable
         data={data?.items ?? []}

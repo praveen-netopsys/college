@@ -109,7 +109,7 @@ export function AdminDashboardPage() {
 
   const { data, isLoading, isError, refetch } = useDashboard(academicYearId || undefined);
 
-  if (isLoading) return <LoadingState message="Loading EduVista College dashboard..." />;
+  if (isLoading) return <LoadingState message="Loading Vizag Sainik Academy dashboard..." />;
   if (isError || !data) return <ErrorState onRetry={() => refetch()} />;
 
   const {
@@ -610,7 +610,7 @@ export function AdminDashboardPage() {
         <div className="flex items-center gap-1.5 text-slate-600">
           <BarChart3 className="h-3.5 w-3.5 text-[#0F172A]" />
           <span>
-            Powered by <strong className="text-[#2563EB]">EduVista College Management System</strong>
+            Powered by <strong className="text-[#2563EB]">Vizag Sainik Academy Management System</strong>
           </span>
         </div>
       </div>

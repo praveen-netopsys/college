@@ -1,0 +1,62 @@
+{
+  "templateId": "vizag_sainik_200_5col",
+  "name": "Vizag Sainik Academy — 200-Question 5-Column Sheet",
+  "canonicalWidth": 1200,
+  "canonicalHeight": 1700,
+  "options": ["A", "B", "C", "D"],
+  "digits": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+  "thresholds": {
+    "markedRatio": 0.35,
+    "ambiguousDelta": 0.12
+  },
+  "sections": [
+    { "name": "Science", "startQ": 1, "endQ": 50 },
+    { "name": "Mathematics", "startQ": 51, "endQ": 100 },
+    { "name": "English", "startQ": 101, "endQ": 150 },
+    { "name": "Social Science", "startQ": 151, "endQ": 180 },
+    { "name": "Hindi", "startQ": 181, "endQ": 200 }
+  ],
+  "rollNumberGrid": {
+    "digitsCount": 6,
+    "startX": 0.068,
+    "colStepX": 0.0195,
+    "startY": 0.148,
+    "rowStepY": 0.0142,
+    "bubbleRadius": 0.0075
+  },
+  "bookletCodeGrid": {
+    "digitsCount": 6,
+    "startX": 0.068,
+    "colStepX": 0.0195,
+    "startY": 0.355,
+    "rowStepY": 0.0142,
+    "bubbleRadius": 0.0075
+  },
+  "centreCodeGrid": {
+    "digitsCount": 2,
+    "startX": 0.107,
+    "colStepX": 0.0195,
+    "startY": 0.576,
+    "rowStepY": 0.0142,
+    "bubbleRadius": 0.0075
+  },
+  "paperCodeGrid": {
+    "x": 0.118,
+    "startY": 0.816,
+    "rowStepY": 0.0245,
+    "bubbleRadius": 0.0095,
+    "codes": ["A", "B", "C", "D"]
+  },
+  "answerGrid": {
+    "layout": "grouped_blocks",
+    "totalQuestions": 200,
+    "columns": 5,
+    "blocksPerColumn": 8,
+    "questionsPerBlock": 5,
+    "columnStartXs": [0.258, 0.398, 0.538, 0.678, 0.818],
+    "optionStepX": 0.0218,
+    "blockStartYs": [0.148, 0.244, 0.344, 0.440, 0.540, 0.636, 0.736, 0.832],
+    "rowStepY": 0.0150,
+    "bubbleRadius": 0.0075
+  }
+}

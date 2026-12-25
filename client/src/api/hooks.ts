@@ -19,6 +19,7 @@ import type {
 export function useAcademicYears() {
   return useQuery({
     queryKey: ['academic-years'],
+    staleTime: 5 * 60_000,
     queryFn: async () => {
       const { data } = await apiClient.get<{ data: AcademicYear[] }>('/academics/academic-years');
       return data.data;
@@ -29,6 +30,7 @@ export function useAcademicYears() {
 export function useDepartments() {
   return useQuery({
     queryKey: ['departments'],
+    staleTime: 5 * 60_000,
     queryFn: async () => {
       const { data } = await apiClient.get<{ data: Department[] }>('/academics/departments');
       return data.data;
@@ -39,6 +41,7 @@ export function useDepartments() {
 export function usePrograms(departmentId?: string) {
   return useQuery({
     queryKey: ['programs', departmentId],
+    staleTime: 5 * 60_000,
     queryFn: async () => {
       const { data } = await apiClient.get<{ data: Program[] }>('/academics/programs', {
         params: departmentId ? { departmentId } : undefined,
@@ -63,6 +66,7 @@ export function useCourses(filters?: { departmentId?: string; programId?: string
 export function useDashboard(academicYearId?: string) {
   return useQuery({
     queryKey: ['dashboard', academicYearId],
+    staleTime: 60_000,
     queryFn: async () => {
       const { data } = await apiClient.get('/dashboard', {
         params: academicYearId ? { academicYearId } : undefined,

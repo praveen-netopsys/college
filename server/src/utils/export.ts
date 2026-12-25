@@ -12,7 +12,7 @@ export async function generateExcelBuffer(
   rows: Record<string, unknown>[]
 ): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'EduPulse CMS';
+  workbook.creator = 'Vizag Sainik Academy';
   workbook.created = new Date();
 
   const sheet = workbook.addWorksheet(sheetName);

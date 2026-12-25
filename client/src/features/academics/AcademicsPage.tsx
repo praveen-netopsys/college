@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Building2, Layers, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useCourses, useDepartments, usePrograms } from '../../api/hooks';
-import { apiClient } from '../../api/client';
+import { apiClient, getApiErrorMessage } from '../../api/client';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 import { useAuthStore } from '../../store/authStore';
@@ -13,6 +13,7 @@ export function AcademicsPage() {
   const queryClient = useQueryClient();
 
   const [tab, setTab] = useState<'departments' | 'programs' | 'courses'>('courses');
+  const [actionError, setActionError] = useState('');
 
   const [deptModal, setDeptModal] = useState(false);
   const [editingDeptId, setEditingDeptId] = useState<string | null>(null);
@@ -50,16 +51,22 @@ export function AcademicsPage() {
         ? apiClient.patch(`/academics/departments/${editingDeptId}`, deptForm)
         : apiClient.post('/academics/departments', deptForm),
     onSuccess: () => {
+      setActionError('');
       queryClient.invalidateQueries({ queryKey: ['departments'] });
       setDeptModal(false);
       setEditingDeptId(null);
       setDeptForm({ code: '', name: '', hodName: '' });
     },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Failed to save department')),
   });
 
   const deleteDept = useMutation({
     mutationFn: (id: string) => apiClient.delete(`/academics/departments/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['departments'] }),
+    onSuccess: () => {
+      setActionError('');
+      queryClient.invalidateQueries({ queryKey: ['departments'] });
+    },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Cannot delete department')),
   });
 
   const saveProg = useMutation({
@@ -68,15 +75,21 @@ export function AcademicsPage() {
         ? apiClient.patch(`/academics/programs/${editingProgId}`, progForm)
         : apiClient.post('/academics/programs', progForm),
     onSuccess: () => {
+      setActionError('');
       queryClient.invalidateQueries({ queryKey: ['programs'] });
       setProgModal(false);
       setEditingProgId(null);
     },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Failed to save program')),
   });
 
   const deleteProg = useMutation({
     mutationFn: (id: string) => apiClient.delete(`/academics/programs/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['programs'] }),
+    onSuccess: () => {
+      setActionError('');
+      queryClient.invalidateQueries({ queryKey: ['programs'] });
+    },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Cannot delete program')),
   });
 
   const saveCourse = useMutation({
@@ -85,6 +98,7 @@ export function AcademicsPage() {
         ? apiClient.patch(`/academics/courses/${editingCourseId}`, courseForm)
         : apiClient.post('/academics/courses', courseForm),
     onSuccess: () => {
+      setActionError('');
       queryClient.invalidateQueries({ queryKey: ['courses'] });
       setCourseModal(false);
       setEditingCourseId(null);
@@ -97,11 +111,16 @@ export function AcademicsPage() {
         departmentId: '',
       });
     },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Failed to save course')),
   });
 
   const deleteCourse = useMutation({
     mutationFn: (id: string) => apiClient.delete(`/academics/courses/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['courses'] }),
+    onSuccess: () => {
+      setActionError('');
+      queryClient.invalidateQueries({ queryKey: ['courses'] });
+    },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Cannot delete course')),
   });
 
   return (
@@ -147,7 +166,16 @@ export function AcademicsPage() {
             <button
               type="button"
               onClick={() => {
+                setActionError('');
                 setEditingCourseId(null);
+                setCourseForm({
+                  code: '',
+                  title: '',
+                  credits: 4,
+                  semesterNumber: 1,
+                  programId: programs?.[0]?.id ?? '',
+                  departmentId: departments?.[0]?.id ?? '',
+                });
                 setCourseModal(true);
               }}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1D4ED8]"
@@ -157,6 +185,12 @@ export function AcademicsPage() {
           </div>
         )}
       </div>
+
+      {actionError && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
+          {actionError}
+        </div>
+      )}
 
       <div className="flex gap-2 border-b border-slate-200">
         {[

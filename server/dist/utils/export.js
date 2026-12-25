@@ -7,7 +7,7 @@ exports.generateExcelBuffer = generateExcelBuffer;
 const exceljs_1 = __importDefault(require("exceljs"));
 async function generateExcelBuffer(sheetName, columns, rows) {
     const workbook = new exceljs_1.default.Workbook();
-    workbook.creator = 'EduPulse CMS';
+    workbook.creator = 'Vizag Sainik Academy';
     workbook.created = new Date();
     const sheet = workbook.addWorksheet(sheetName);
     sheet.columns = columns.map((c) => ({

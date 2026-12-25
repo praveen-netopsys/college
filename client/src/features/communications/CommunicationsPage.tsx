@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Megaphone, Pencil, Pin, Plus, Trash2 } from 'lucide-react';
 import { useAnnouncements } from '../../api/hooks';
-import { apiClient } from '../../api/client';
+import { apiClient, getApiErrorMessage } from '../../api/client';
 import { useAuthStore } from '../../store/authStore';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
@@ -18,6 +18,7 @@ export function CommunicationsPage() {
   const queryClient = useQueryClient();
 
   const [category, setCategory] = useState('');
+  const [actionError, setActionError] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -35,16 +36,22 @@ export function CommunicationsPage() {
         ? apiClient.patch(`/communications/${editingId}`, form)
         : apiClient.post('/communications', form),
     onSuccess: () => {
+      setActionError('');
       queryClient.invalidateQueries({ queryKey: ['announcements'] });
       setModalOpen(false);
       setEditingId(null);
       setForm({ title: '', content: '', category: 'GENERAL', isPinned: false });
     },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Failed to save notice')),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiClient.delete(`/communications/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['announcements'] }),
+    onSuccess: () => {
+      setActionError('');
+      queryClient.invalidateQueries({ queryKey: ['announcements'] });
+    },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Failed to delete notice')),
   });
 
   return (
@@ -84,6 +91,12 @@ export function CommunicationsPage() {
           )}
         </div>
       </div>
+
+      {actionError && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
+          {actionError}
+        </div>
+      )}
 
       <div className="space-y-3">
         {announcements?.map((a) => (

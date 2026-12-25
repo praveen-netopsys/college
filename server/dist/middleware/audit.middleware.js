@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.auditLogger = auditLogger;
 const prisma_1 = require("../config/prisma");
+const dashboard_service_1 = require("../modules/dashboard/dashboard.service");
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 function inferEntity(path) {
     const parts = path.split('/').filter(Boolean);
@@ -18,6 +19,9 @@ function auditLogger(req, res, next) {
         return;
     }
     res.on('finish', () => {
+        if (res.statusCode < 400) {
+            (0, dashboard_service_1.invalidateDashboardCache)();
+        }
         // Skip logging failed auth probes or healthchecks if needed, but log all API mutations
         const entity = inferEntity(req.originalUrl.split('?')[0]);
         const actionMap = {

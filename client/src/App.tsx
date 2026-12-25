@@ -21,7 +21,8 @@ import { MyProfilePage } from './features/profile/MyProfilePage';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 30_000,
+      staleTime: 60_000,
+      refetchOnWindowFocus: false,
       retry: 1,
     },
   },

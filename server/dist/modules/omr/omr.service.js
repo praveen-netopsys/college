@@ -10,6 +10,7 @@ exports.scanFromHardwareAndEvaluate = scanFromHardwareAndEvaluate;
 exports.listEvaluations = listEvaluations;
 exports.deleteAnswerKey = deleteAnswerKey;
 exports.deleteEvaluation = deleteEvaluation;
+exports.verifyAndSyncEvaluation = verifyAndSyncEvaluation;
 const prisma_1 = require("../../config/prisma");
 const env_1 = require("../../config/env");
 const error_middleware_1 = require("../../middleware/error.middleware");
@@ -42,6 +43,11 @@ async function listTemplates() {
         return {
             templates: [
                 {
+                    templateId: 'vizag_sainik_200_5col',
+                    name: 'Vizag Sainik Academy — 200-Question 5-Column Sheet',
+                    totalQuestions: 200,
+                },
+                {
                     templateId: 'aissee_125_5col',
                     name: '125-Question 5-Column OMR Sheet',
                     totalQuestions: 125,
@@ -71,10 +77,11 @@ async function listScannerDevices() {
         };
     }
 }
-async function parseAnswerKeyWithEngine(file) {
+async function parseAnswerKeyWithEngine(file, templateId = 'vizag_sainik_200_5col') {
     const form = new FormData();
     const blob = new Blob([new Uint8Array(file.buffer)], { type: file.mimetype });
     form.append('file', blob, file.originalname);
+    form.append('templateId', templateId);
     let resp;
     try {
         resp = await fetch(`${env_1.env.OMR_ENGINE_URL}/api/omr/parse-key`, {
@@ -103,10 +110,10 @@ async function createAnswerKey(data, userId) {
         data: {
             name: data.name,
             examScheduleId: data.examScheduleId || null,
-            templateId: data.templateId ?? 'aissee_125_5col',
-            totalQuestions: data.totalQuestions ?? 125,
-            correctMarks: data.correctMarks ?? 4.0,
-            negativeMarks: data.negativeMarks ?? 1.0,
+            templateId: data.templateId ?? 'vizag_sainik_200_5col',
+            totalQuestions: data.totalQuestions ?? 200,
+            correctMarks: data.correctMarks ?? 1.0,
+            negativeMarks: data.negativeMarks ?? 0.0,
             unattemptedMarks: data.unattemptedMarks ?? 0.0,
             setsJson: data.sets,
             createdById: userId,
@@ -280,5 +287,124 @@ async function deleteAnswerKey(id) {
 async function deleteEvaluation(id) {
     await prisma_1.prisma.omrEvaluation.delete({ where: { id } });
     return { deleted: true };
+}
+async function verifyAndSyncEvaluation(id, payload, enteredById) {
+    const evaluation = await prisma_1.prisma.omrEvaluation.findUnique({
+        where: { id },
+        include: { answerKey: true },
+    });
+    if (!evaluation)
+        throw new error_middleware_1.AppError(404, 'Evaluation not found');
+    const questions = evaluation.questionsJson ?? [];
+    const correctMarks = Number(evaluation.answerKey.correctMarks);
+    const negativeMarks = Number(evaluation.answerKey.negativeMarks);
+    const unattemptedMarks = Number(evaluation.answerKey.unattemptedMarks);
+    if (payload.overrides?.length) {
+        const overrideMap = new Map(payload.overrides.map((o) => [o.questionNo, o.selectedOption]));
+        for (const q of questions) {
+            if (!overrideMap.has(q.questionNo))
+                continue;
+            const newOpt = overrideMap.get(q.questionNo) ?? null;
+            q.selectedOption = newOpt;
+            if (!newOpt) {
+                q.status = 'UNATTEMPTED';
+                q.marksAwarded = unattemptedMarks;
+            }
+            else if (q.correctOption && newOpt.toUpperCase() === q.correctOption.toUpperCase()) {
+                q.status = 'CORRECT';
+                q.marksAwarded = correctMarks;
+            }
+            else {
+                q.status = 'WRONG';
+                q.marksAwarded = -negativeMarks;
+            }
+            q.confidence = 1;
+        }
+    }
+    let correctCount = 0;
+    let wrongCount = 0;
+    let unattemptedCount = 0;
+    let ambiguousCount = 0;
+    let totalScore = 0;
+    for (const q of questions) {
+        totalScore += Number(q.marksAwarded);
+        if (q.status === 'CORRECT' || q.status === 'BONUS')
+            correctCount++;
+        else if (q.status === 'WRONG')
+            wrongCount++;
+        else if (q.status === 'AMBIGUOUS')
+            ambiguousCount++;
+        else
+            unattemptedCount++;
+    }
+    const maxScore = Number(evaluation.maxScore);
+    const percentage = maxScore > 0 ? Math.round((totalScore / maxScore) * 10000) / 100 : 0;
+    let student = payload.studentId
+        ? await prisma_1.prisma.student.findUnique({
+            where: { id: payload.studentId },
+            include: { user: { select: { fullName: true } } },
+        })
+        : null;
+    const rollToLookup = payload.rollNumber ?? evaluation.rollNumber;
+    if (!student && rollToLookup) {
+        const clean = rollToLookup.replace(/\?/g, '').trim();
+        if (clean) {
+            student = await prisma_1.prisma.student.findFirst({
+                where: {
+                    OR: [
+                        { rollNumber: { equals: rollToLookup, mode: 'insensitive' } },
+                        { rollNumber: { contains: clean.slice(-4), mode: 'insensitive' } },
+                    ],
+                },
+                include: { user: { select: { fullName: true } } },
+            });
+        }
+    }
+    let marksSynced = evaluation.marksSynced;
+    const scheduleId = evaluation.examScheduleId ?? evaluation.answerKey.examScheduleId;
+    if (student && scheduleId) {
+        const schedule = await prisma_1.prisma.examSchedule.findUnique({ where: { id: scheduleId } });
+        if (schedule) {
+            const scaled = maxScore > 0 ? Math.round((totalScore / maxScore) * schedule.maxMarks * 100) / 100 : 0;
+            const grade = computeGrade(scaled, schedule.maxMarks);
+            await prisma_1.prisma.examMark.upsert({
+                where: { examScheduleId_studentId: { examScheduleId: scheduleId, studentId: student.id } },
+                update: {
+                    marksObtained: Math.max(0, scaled),
+                    isAbsent: false,
+                    grade,
+                    remarks: `Verified OMR (Set ${evaluation.detectedSet})`,
+                    enteredById,
+                },
+                create: {
+                    examScheduleId: scheduleId,
+                    studentId: student.id,
+                    marksObtained: Math.max(0, scaled),
+                    isAbsent: false,
+                    grade,
+                    remarks: `Verified OMR (Set ${evaluation.detectedSet})`,
+                    enteredById,
+                },
+            });
+            marksSynced = true;
+        }
+    }
+    return prisma_1.prisma.omrEvaluation.update({
+        where: { id },
+        data: {
+            rollNumber: rollToLookup,
+            studentId: student?.id ?? evaluation.studentId,
+            studentName: student?.user.fullName ?? evaluation.studentName,
+            correctCount,
+            wrongCount,
+            unattemptedCount,
+            ambiguousCount,
+            totalScore,
+            percentage,
+            marksSynced,
+            questionsJson: questions,
+        },
+        include: { answerKey: { select: { name: true } } },
+    });
 }
 //# sourceMappingURL=omr.service.js.map

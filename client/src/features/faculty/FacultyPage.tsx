@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useDepartments, useFaculty } from '../../api/hooks';
-import { apiClient } from '../../api/client';
+import { apiClient, getApiErrorMessage } from '../../api/client';
 import { DataTable } from '../../components/ui/DataTable';
 import { Badge, statusBadgeVariant } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
@@ -46,6 +46,8 @@ export function FacultyPage() {
     status: 'ACTIVE' as FacultyStatus,
   });
 
+  const [actionError, setActionError] = useState('');
+
   const { data, isLoading } = useFaculty({
     page,
     limit: 15,
@@ -54,30 +56,38 @@ export function FacultyPage() {
   });
   const { data: departments } = useDepartments();
 
-  const { register, handleSubmit, reset } = useForm<FacultyForm>({
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<FacultyForm>({
     resolver: zodResolver(facultySchema),
   });
 
   const createMutation = useMutation({
     mutationFn: (payload: FacultyForm) => apiClient.post('/faculty', payload),
     onSuccess: () => {
+      setActionError('');
       queryClient.invalidateQueries({ queryKey: ['faculty'] });
       setModalOpen(false);
       reset();
     },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Failed to create faculty')),
   });
 
   const updateMutation = useMutation({
     mutationFn: () => apiClient.patch(`/faculty/${editingFaculty!.id}`, editForm),
     onSuccess: () => {
+      setActionError('');
       queryClient.invalidateQueries({ queryKey: ['faculty'] });
       setEditingFaculty(null);
     },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Failed to update faculty')),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiClient.delete(`/faculty/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['faculty'] }),
+    onSuccess: () => {
+      setActionError('');
+      queryClient.invalidateQueries({ queryKey: ['faculty'] });
+    },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Failed to delete faculty')),
   });
 
   const columns: ColumnDef<Faculty, unknown>[] = [
@@ -175,13 +185,31 @@ export function FacultyPage() {
         {canEdit && (
           <button
             type="button"
-            onClick={() => setModalOpen(true)}
+            onClick={() => {
+              setActionError('');
+              reset({
+                fullName: '',
+                email: '',
+                employeeId: '',
+                departmentId: departments?.[0]?.id ?? '',
+                designation: 'Assistant Professor',
+                qualification: 'M.Tech',
+                salary: 75000,
+              });
+              setModalOpen(true);
+            }}
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1D4ED8]"
           >
             <Plus className="h-4 w-4" /> Add Faculty
           </button>
         )}
       </div>
+
+      {actionError && !modalOpen && !editingFaculty && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
+          {actionError}
+        </div>
+      )}
 
       <DataTable
         data={data?.items ?? []}
@@ -217,6 +245,11 @@ export function FacultyPage() {
       />
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Onboard Faculty Member">
+        {actionError && (
+          <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+            {actionError}
+          </div>
+        )}
         <form
           onSubmit={handleSubmit((vals) => createMutation.mutate(vals))}
           className="grid gap-4 sm:grid-cols-2"
@@ -227,6 +260,7 @@ export function FacultyPage() {
               {...register('fullName')}
               className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
             />
+            {errors.fullName && <p className="text-xs text-rose-600">{errors.fullName.message}</p>}
           </div>
           <div>
             <label className="text-xs font-semibold text-slate-700">Email</label>
@@ -308,6 +342,11 @@ export function FacultyPage() {
         title="Edit Faculty Member"
         subtitle={editingFaculty ? `${editingFaculty.employeeId} • ${editingFaculty.user.email}` : ''}
       >
+        {actionError && (
+          <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+            {actionError}
+          </div>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="text-xs font-semibold text-slate-700">Full Name</label>

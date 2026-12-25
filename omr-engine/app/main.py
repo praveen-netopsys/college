@@ -16,7 +16,7 @@ from app.services.scanner_bridge import acquire_sheet_from_scanner, list_connect
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 INTERNAL_API_KEY = os.getenv("OMR_ENGINE_API_KEY", "edupulse-omr-internal-key")
 
-app = FastAPI(title="EduVista AI OMR Engine", version="1.0.0")
+app = FastAPI(title="Vizag Sainik Academy AI OMR Engine", version="1.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -63,9 +63,12 @@ def list_templates():
     response_model=ParseKeyResponse,
     dependencies=[Depends(verify_internal_key)],
 )
-async def parse_key(file: UploadFile = File(...)):
+async def parse_key(
+    file: UploadFile = File(...),
+    templateId: str = Form(default="vizag_sainik_200_5col"),
+):
     file_bytes = await file.read()
-    return await parse_answer_key_file(file_bytes, file.filename or "key.csv")
+    return await parse_answer_key_file(file_bytes, file.filename or "key.csv", templateId)
 
 
 @app.post(
@@ -96,11 +99,11 @@ async def evaluate_sheet(
     aligned, alignment_method = align_omr_sheet(
         img, template["canonicalWidth"], template["canonicalHeight"]
     )
-    roll_no, centre_code, booklet_code, raw_questions = extract_omr_bubbles(
+    roll_no, centre_code, booklet_code, paper_code, raw_questions = extract_omr_bubbles(
         aligned, template
     )
     detected_set, evaluations, summary = grade_omr_responses(
-        raw_questions, answer_sets, booklet_code, scheme, overrideSetCode
+        raw_questions, answer_sets, booklet_code, scheme, overrideSetCode or paper_code
     )
     annotated_b64 = annotate_omr_sheet(aligned, raw_questions, evaluations)
 
@@ -154,11 +157,11 @@ async def acquire_and_evaluate(
     aligned, alignment_method = align_omr_sheet(
         img, template["canonicalWidth"], template["canonicalHeight"]
     )
-    roll_no, centre_code, booklet_code, raw_questions = extract_omr_bubbles(
+    roll_no, centre_code, booklet_code, paper_code, raw_questions = extract_omr_bubbles(
         aligned, template
     )
     detected_set, evaluations, summary = grade_omr_responses(
-        raw_questions, answer_sets, booklet_code, scheme, overrideSetCode
+        raw_questions, answer_sets, booklet_code, scheme, overrideSetCode or paper_code
     )
     annotated_b64 = annotate_omr_sheet(aligned, raw_questions, evaluations)
 

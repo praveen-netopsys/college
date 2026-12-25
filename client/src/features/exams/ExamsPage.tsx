@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Printer, Trash2 } from 'lucide-react';
-import { apiClient } from '../../api/client';
+import { apiClient, getApiErrorMessage } from '../../api/client';
 import { useAcademicYears, useCourses } from '../../api/hooks';
 import { useAuthStore } from '../../store/authStore';
 import { Badge, statusBadgeVariant } from '../../components/ui/Badge';
@@ -15,6 +15,7 @@ export function ExamsPage() {
   const queryClient = useQueryClient();
 
   const [gradingScheduleId, setGradingScheduleId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState('');
   const [marksDraft, setMarksDraft] = useState<Record<string, { marks: number; absent: boolean }>>({});
 
   const [examModal, setExamModal] = useState(false);
@@ -110,29 +111,41 @@ export function ExamsPage() {
         ? apiClient.patch(`/exams/${editingExamId}`, examForm)
         : apiClient.post('/exams', examForm),
     onSuccess: () => {
+      setActionError('');
       queryClient.invalidateQueries({ queryKey: ['exams'] });
       setExamModal(false);
       setEditingExamId(null);
     },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Failed to save exam')),
   });
 
   const deleteExamMutation = useMutation({
     mutationFn: (id: string) => apiClient.delete(`/exams/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['exams'] }),
+    onSuccess: () => {
+      setActionError('');
+      queryClient.invalidateQueries({ queryKey: ['exams'] });
+    },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Cannot delete exam')),
   });
 
   const createScheduleMutation = useMutation({
     mutationFn: () =>
       apiClient.post('/exams/schedules', { ...scheduleForm, examId: scheduleModalExamId }),
     onSuccess: () => {
+      setActionError('');
       queryClient.invalidateQueries({ queryKey: ['exams'] });
       setScheduleModalExamId(null);
     },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Failed to add subject schedule')),
   });
 
   const deleteScheduleMutation = useMutation({
     mutationFn: (id: string) => apiClient.delete(`/exams/schedules/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['exams'] }),
+    onSuccess: () => {
+      setActionError('');
+      queryClient.invalidateQueries({ queryKey: ['exams'] });
+    },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Cannot delete schedule')),
   });
 
   const saveMarksMutation = useMutation({
@@ -194,6 +207,12 @@ export function ExamsPage() {
           )}
         </div>
       </div>
+
+      {actionError && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
+          {actionError}
+        </div>
+      )}
 
       {isStudent && myResults && (
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">

@@ -17,6 +17,7 @@ import {
   Users,
 } from 'lucide-react';
 import campusBg from '../../assets/campus-bg.jpg';
+import vizagLogo from '../../assets/vizag-sainik-logo.png';
 import { apiClient } from '../../api/client';
 import { useAuthStore } from '../../store/authStore';
 
@@ -100,16 +101,17 @@ export function LoginPage() {
       <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-between px-6 py-4 lg:px-10 lg:py-5">
         {/* Top Brand Header */}
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F2859] text-white shadow-md">
-            <GraduationCap className="h-5 w-5" />
+          <div className="flex items-center rounded-xl bg-white/95 px-3.5 py-2 shadow-md">
+            <img
+              src={vizagLogo}
+              alt="Vizag Sainik Academy"
+              className="h-11 w-auto object-contain"
+            />
           </div>
-          <div className="h-7 w-px bg-slate-300" />
-          <div>
-            <p className="text-lg font-bold tracking-tight text-[#0F2859]">EduVista College</p>
-            <p className="text-[11px] font-medium tracking-wider text-slate-700">
-              Learn &bull; Grow &bull; Excel
-            </p>
-          </div>
+          <div className="hidden h-7 w-px bg-slate-300 sm:block" />
+          <p className="hidden text-xs font-semibold tracking-wider text-slate-700 sm:block">
+            Learn &bull; Grow &bull; Excel
+          </p>
         </div>
 
         {/* Split Hero + Login Card */}
@@ -119,10 +121,10 @@ export function LoginPage() {
             <div className="max-w-lg rounded-2xl bg-white/45 p-4 backdrop-blur-[2px] sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
               <p className="text-xl font-semibold text-[#0F2859] sm:text-2xl">Welcome to</p>
               <h1 className="mt-0.5 text-3xl font-extrabold tracking-tight text-[#1D4ED8] drop-shadow-xs sm:text-5xl">
-                EduVista College
+                Vizag Sainik Academy
               </h1>
               <p className="mt-2 text-sm font-semibold text-slate-800 sm:text-base">
-                Smart College Management for a Brighter Future
+                Smart Academy Management for a Brighter Future
               </p>
               <div className="mt-2.5 h-1 w-14 rounded-full bg-[#2563EB]" />
             </div>
@@ -298,9 +300,9 @@ export function LoginPage() {
 
       {/* Bottom Copyright Footer */}
       <footer className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 bg-white/95 px-6 py-2 text-[11px] text-slate-600 lg:px-10">
-        <span>&copy; 2026 EduVista College. All Rights Reserved.</span>
+        <span>&copy; 2026 Vizag Sainik Academy. All Rights Reserved.</span>
         <span>
-          Powered by <strong className="text-[#2563EB]">EduVista College Management System</strong>
+          Powered by <strong className="text-[#2563EB]">Vizag Sainik Academy Management System</strong>
         </span>
       </footer>
     </div>

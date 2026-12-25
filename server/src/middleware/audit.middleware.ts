@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { prisma } from '../config/prisma';
+import { invalidateDashboardCache } from '../modules/dashboard/dashboard.service';
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -20,6 +21,9 @@ export function auditLogger(req: Request, res: Response, next: NextFunction): vo
   }
 
   res.on('finish', () => {
+    if (res.statusCode < 400) {
+      invalidateDashboardCache();
+    }
     // Skip logging failed auth probes or healthchecks if needed, but log all API mutations
     const entity = inferEntity(req.originalUrl.split('?')[0]);
     const actionMap: Record<string, string> = {

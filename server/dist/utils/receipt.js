@@ -21,7 +21,7 @@ function generateReceiptPdfBuffer(data) {
         doc.on('error', reject);
         // Header banner
         doc.rect(0, 0, doc.page.width, 95).fill('#0F172A');
-        doc.fillColor('#FFFFFF').fontSize(20).text('EduPulse Institute of Technology', 50, 28);
+        doc.fillColor('#FFFFFF').fontSize(20).text('Vizag Sainik Academy', 50, 28);
         doc.fontSize(10).fillColor('#CBD5E1').text('OFFICIAL FEE PAYMENT RECEIPT', 50, 56);
         doc
             .fontSize(10)

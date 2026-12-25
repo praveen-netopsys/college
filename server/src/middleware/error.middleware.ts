@@ -29,6 +29,13 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
       res.status(404).json({ success: false, message: 'Requested record not found.' });
       return;
     }
+    if (err.code === 'P2003') {
+      res.status(409).json({
+        success: false,
+        message: 'Cannot delete or update this record because other records depend on it.',
+      });
+      return;
+    }
   }
 
   console.error('Unhandled error:', err);

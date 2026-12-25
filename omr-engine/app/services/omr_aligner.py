@@ -41,59 +41,45 @@ def align_omr_sheet(
     image: np.ndarray, target_width: int = 1200, target_height: int = 1700
 ) -> Tuple[np.ndarray, str]:
     """
-    Detects corner fiducials / timing mark bounding frame and applies a 4-point
-    perspective warp to canonical dimensions. Falls back to direct resize if
-    the input is already a clean cropped digital sheet.
+    Detects the FULL-SHEET outer rectangular OMR frame (must span >= 72% of width
+    and >= 72% of height so left metadata columns are never cropped out).
+    Falls back to canonical resize if the scan is already full-page.
     """
     h, w = image.shape[:2]
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     blurred = cv2.GaussianBlur(gray, (5, 5), 0)
-    _, thresh = cv2.threshold(blurred, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
 
-    contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    edges = cv2.Canny(blurred, 35, 130)
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7))
+    closed = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, kernel)
+    contours, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    contours = sorted(contours, key=cv2.contourArea, reverse=True)
 
-    # Look for dark fiducial / timing-mark blobs near the 4 quadrants
-    quadrants = {"tl": [], "tr": [], "bl": [], "br": []}
-    min_area = (w * h) * 0.00004
-    max_area = (w * h) * 0.006
-
-    for cnt in contours:
+    min_frame_area = (w * h) * 0.55
+    for cnt in contours[:5]:
         area = cv2.contourArea(cnt)
-        if area < min_area or area > max_area:
-            continue
+        if area < min_frame_area:
+            break
         x, y, cw, ch = cv2.boundingRect(cnt)
-        aspect = cw / float(ch + 1e-5)
-        if not (0.4 <= aspect <= 2.8):
+        # Ensure we only accept the full-sheet outer border, never a sub-box
+        if cw < w * 0.72 or ch < h * 0.72:
             continue
-        cx, cy = x + cw / 2.0, y + ch / 2.0
-        if cx < w * 0.15 and cy < h * 0.15:
-            quadrants["tl"].append((x, y))
-        elif cx > w * 0.85 and cy < h * 0.15:
-            quadrants["tr"].append((x + cw, y))
-        elif cx < w * 0.15 and cy > h * 0.85:
-            quadrants["bl"].append((x, y + ch))
-        elif cx > w * 0.85 and cy > h * 0.85:
-            quadrants["br"].append((x + cw, y + ch))
-
-    if all(len(v) > 0 for v in quadrants.values()):
-        tl = min(quadrants["tl"], key=lambda p: p[0] + p[1])
-        tr = max(quadrants["tr"], key=lambda p: p[0] - p[1])
-        bl = min(quadrants["bl"], key=lambda p: p[0] - p[1])
-        br = max(quadrants["br"], key=lambda p: p[0] + p[1])
-
-        src_pts = _order_points(np.array([tl, tr, br, bl], dtype="float32"))
-        dst_pts = np.array(
-            [
-                [20, 20],
-                [target_width - 20, 20],
-                [target_width - 20, target_height - 20],
-                [20, target_height - 20],
-            ],
-            dtype="float32",
-        )
-        matrix = cv2.getPerspectiveTransform(src_pts, dst_pts)
-        warped = cv2.warpPerspective(image, matrix, (target_width, target_height))
-        return warped, "FIDUCIAL_PERSPECTIVE_WARP"
+        peri = cv2.arcLength(cnt, True)
+        approx = cv2.approxPolyDP(cnt, 0.02 * peri, True)
+        if len(approx) == 4:
+            src_pts = _order_points(approx.reshape(4, 2).astype("float32"))
+            dst_pts = np.array(
+                [
+                    [36, 155],
+                    [target_width - 60, 155],
+                    [target_width - 60, target_height - 40],
+                    [36, target_height - 40],
+                ],
+                dtype="float32",
+            )
+            matrix = cv2.getPerspectiveTransform(src_pts, dst_pts)
+            warped = cv2.warpPerspective(image, matrix, (target_width, target_height))
+            return warped, "FULL_SHEET_FRAME_WARP"
 
     resized = cv2.resize(image, (target_width, target_height), interpolation=cv2.INTER_AREA)
     return resized, "DIRECT_CANONICAL_RESIZE"

@@ -43,6 +43,7 @@ exports.scanHardware = scanHardware;
 exports.listEvaluations = listEvaluations;
 exports.removeKey = removeKey;
 exports.removeEvaluation = removeEvaluation;
+exports.verifyEvaluation = verifyEvaluation;
 exports.exportEvaluations = exportEvaluations;
 const omrService = __importStar(require("./omr.service"));
 const error_middleware_1 = require("../../middleware/error.middleware");
@@ -69,7 +70,8 @@ async function parseKey(req, res, next) {
     try {
         if (!req.file)
             throw new error_middleware_1.AppError(400, 'Answer key file is required');
-        const data = await omrService.parseAnswerKeyWithEngine(req.file);
+        const templateId = req.body.templateId ? String(req.body.templateId) : 'vizag_sainik_200_5col';
+        const data = await omrService.parseAnswerKeyWithEngine(req.file, templateId);
         res.json({ success: true, data });
     }
     catch (err) {
@@ -143,6 +145,15 @@ async function removeKey(req, res, next) {
 async function removeEvaluation(req, res, next) {
     try {
         const data = await omrService.deleteEvaluation(String(req.params.id));
+        res.json({ success: true, data });
+    }
+    catch (err) {
+        next(err);
+    }
+}
+async function verifyEvaluation(req, res, next) {
+    try {
+        const data = await omrService.verifyAndSyncEvaluation(String(req.params.id), req.body, req.user.id);
         res.json({ success: true, data });
     }
     catch (err) {

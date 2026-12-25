@@ -1,7 +1,20 @@
 import { prisma } from '../../config/prisma';
 import { Role } from '@prisma/client';
 
+const dashboardCache = new Map<string, { data: unknown; expiresAt: number }>();
+const CACHE_TTL_MS = 30_000;
+
+export function invalidateDashboardCache() {
+  dashboardCache.clear();
+}
+
 export async function getAdminDashboard(academicYearId?: string) {
+  const cacheKey = `admin:${academicYearId || 'all'}`;
+  const cached = dashboardCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
+  }
+
   const ayFilter = academicYearId ? { academicYearId } : {};
 
   const [
@@ -36,12 +49,15 @@ export async function getAdminDashboard(academicYearId?: string) {
     prisma.feeTransaction.findMany({
       where: { status: 'SUCCESS' },
       orderBy: { paidAt: 'desc' },
-      take: 100,
+      take: 40,
       include: {
         student: { include: { user: { select: { fullName: true } } } },
       },
     }),
-    prisma.attendanceRecord.findMany({ select: { status: true } }),
+    prisma.attendanceRecord.groupBy({
+      by: ['status'],
+      _count: { _all: true },
+    }),
     prisma.examSchedule.findMany({
       orderBy: { examDate: 'asc' },
       take: 4,
@@ -52,12 +68,12 @@ export async function getAdminDashboard(academicYearId?: string) {
     }),
     prisma.announcement.findMany({
       orderBy: [{ isPinned: 'desc' }, { publishedAt: 'desc' }],
-      take: 5,
+      take: 4,
       include: { publishedBy: { select: { fullName: true } } },
     }),
     prisma.auditLog.findMany({
       orderBy: { createdAt: 'desc' },
-      take: 6,
+      take: 5,
     }),
   ]);
 
@@ -65,13 +81,16 @@ export async function getAdminDashboard(academicYearId?: string) {
   const totalPending = Number(ledgerAgg._sum.balance ?? 0);
   const totalDue = Number(ledgerAgg._sum.totalDue ?? 0);
 
-  const presentCount = attendanceRecords.filter(
-    (r) => r.status === 'PRESENT' || r.status === 'LATE'
-  ).length;
+  let totalAtt = 0;
+  let presentCount = 0;
+  for (const grp of attendanceRecords) {
+    totalAtt += grp._count._all;
+    if (grp.status === 'PRESENT' || grp.status === 'LATE') {
+      presentCount += grp._count._all;
+    }
+  }
   const attendanceRate =
-    attendanceRecords.length > 0
-      ? Math.round((presentCount / attendanceRecords.length) * 1000) / 10
-      : 0;
+    totalAtt > 0 ? Math.round((presentCount / totalAtt) * 1000) / 10 : 0;
 
   // Monthly collection aggregation
   const monthlyMap = new Map<string, number>();
@@ -131,7 +150,7 @@ export async function getAdminDashboard(academicYearId?: string) {
     },
   ];
 
-  return {
+  const payload = {
     kpis: {
       totalStudents,
       activeFaculty,
@@ -163,6 +182,9 @@ export async function getAdminDashboard(academicYearId?: string) {
     announcements,
     recentActivity: recentAuditLogs,
   };
+
+  dashboardCache.set(cacheKey, { data: payload, expiresAt: Date.now() + CACHE_TTL_MS });
+  return payload;
 }
 
 export async function getFacultyDashboard(userId: string) {

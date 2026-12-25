@@ -24,7 +24,8 @@ export async function getScannerDevices(_req: Request, res: Response, next: Next
 export async function parseKey(req: Request, res: Response, next: NextFunction) {
   try {
     if (!req.file) throw new AppError(400, 'Answer key file is required');
-    const data = await omrService.parseAnswerKeyWithEngine(req.file);
+    const templateId = req.body.templateId ? String(req.body.templateId) : 'vizag_sainik_200_5col';
+    const data = await omrService.parseAnswerKeyWithEngine(req.file, templateId);
     res.json({ success: true, data });
   } catch (err) {
     next(err);
@@ -97,6 +98,19 @@ export async function removeKey(req: Request, res: Response, next: NextFunction)
 export async function removeEvaluation(req: Request, res: Response, next: NextFunction) {
   try {
     const data = await omrService.deleteEvaluation(String(req.params.id));
+    res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function verifyEvaluation(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = await omrService.verifyAndSyncEvaluation(
+      String(req.params.id),
+      req.body,
+      req.user!.id
+    );
     res.json({ success: true, data });
   } catch (err) {
     next(err);

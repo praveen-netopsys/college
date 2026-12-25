@@ -3,11 +3,16 @@ import io
 import json
 import os
 import re
+from pathlib import Path
 from typing import Dict, List
 import fitz  # PyMuPDF
 import httpx
 import openpyxl
 from app.schemas import AnswerKeySet, ParseKeyResponse
+from app.services.bubble_reader import extract_omr_bubbles
+from app.services.omr_aligner import align_omr_sheet, load_image_from_bytes
+
+TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 
 
 def _parse_csv_bytes(file_bytes: bytes) -> ParseKeyResponse:
@@ -72,7 +77,9 @@ def _extract_pairs_from_text(text: str) -> Dict[str, str]:
     return pairs
 
 
-async def parse_answer_key_file(file_bytes: bytes, filename: str) -> ParseKeyResponse:
+async def parse_answer_key_file(
+    file_bytes: bytes, filename: str, template_id: str = "vizag_sainik_200_5col"
+) -> ParseKeyResponse:
     lower = filename.lower()
     if lower.endswith(".csv"):
         return _parse_csv_bytes(file_bytes)
@@ -94,6 +101,37 @@ async def parse_answer_key_file(file_bytes: bytes, filename: str) -> ParseKeyRes
                 totalQuestions=len(answers),
                 sourceType="PDF_TEXT",
             )
+
+    # Try Master OMR Sheet extraction via OpenCV (for filled OMR answer sheets uploaded as key)
+    tpl_path = TEMPLATES_DIR / f"{template_id}.json"
+    if tpl_path.exists() and (
+        lower.endswith(".pdf")
+        or lower.endswith(".png")
+        or lower.endswith(".jpg")
+        or lower.endswith(".jpeg")
+        or lower.endswith(".webp")
+    ):
+        try:
+            template = json.loads(tpl_path.read_text(encoding="utf-8"))
+            img = load_image_from_bytes(file_bytes, filename)
+            aligned, _ = align_omr_sheet(
+                img, template["canonicalWidth"], template["canonicalHeight"]
+            )
+            _, _, _, paper_code, raw_questions = extract_omr_bubbles(aligned, template)
+            omr_answers = {
+                str(q["questionNo"]): q["selectedOption"]
+                for q in raw_questions
+                if q["selectedOption"]
+            }
+            if len(omr_answers) >= 5:
+                set_code = paper_code or "A"
+                return ParseKeyResponse(
+                    sets=[AnswerKeySet(setCode=set_code, answers=omr_answers)],
+                    totalQuestions=len(omr_answers),
+                    sourceType="OMR_MASTER_SHEET",
+                )
+        except Exception:
+            pass
 
     # Optional Multimodal AI Vision fallback for scanned key images/PDFs when GEMINI_API_KEY is configured
     gemini_key = os.getenv("GEMINI_API_KEY")

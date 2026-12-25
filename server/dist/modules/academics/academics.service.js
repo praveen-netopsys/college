@@ -94,21 +94,49 @@ async function assignCourseFaculty(courseId, facultyId) {
     });
 }
 async function updateDepartment(id, data) {
-    return prisma_1.prisma.department.update({ where: { id }, data });
+    return prisma_1.prisma.department.update({
+        where: { id },
+        data: {
+            ...(data.code !== undefined ? { code: data.code } : {}),
+            ...(data.name !== undefined ? { name: data.name } : {}),
+            ...(data.hodName !== undefined ? { hodName: data.hodName || null } : {}),
+        },
+    });
 }
 async function deleteDepartment(id) {
     await prisma_1.prisma.department.delete({ where: { id } });
     return { deleted: true };
 }
 async function updateProgram(id, data) {
-    return prisma_1.prisma.program.update({ where: { id }, data });
+    return prisma_1.prisma.program.update({
+        where: { id },
+        data: {
+            ...(data.code !== undefined ? { code: data.code } : {}),
+            ...(data.name !== undefined ? { name: data.name } : {}),
+            ...(data.degreeType !== undefined ? { degreeType: data.degreeType } : {}),
+            ...(data.durationYears !== undefined ? { durationYears: Number(data.durationYears) } : {}),
+            ...(data.totalSemesters !== undefined ? { totalSemesters: Number(data.totalSemesters) } : {}),
+            ...(data.departmentId ? { departmentId: data.departmentId } : {}),
+        },
+    });
 }
 async function deleteProgram(id) {
     await prisma_1.prisma.program.delete({ where: { id } });
     return { deleted: true };
 }
 async function updateCourse(id, data) {
-    return prisma_1.prisma.course.update({ where: { id }, data });
+    return prisma_1.prisma.course.update({
+        where: { id },
+        data: {
+            ...(data.code !== undefined ? { code: data.code } : {}),
+            ...(data.title !== undefined ? { title: data.title } : {}),
+            ...(data.credits !== undefined ? { credits: Number(data.credits) } : {}),
+            ...(data.semesterNumber !== undefined ? { semesterNumber: Number(data.semesterNumber) } : {}),
+            ...(data.programId ? { programId: data.programId } : {}),
+            ...(data.departmentId ? { departmentId: data.departmentId } : {}),
+            ...(data.facultyId !== undefined ? { facultyId: data.facultyId } : {}),
+        },
+    });
 }
 async function deleteCourse(id) {
     await prisma_1.prisma.course.delete({ where: { id } });

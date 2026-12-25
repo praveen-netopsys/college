@@ -3,6 +3,14 @@ import { useAuthStore } from '../store/authStore';
 
 const baseURL = import.meta.env.VITE_API_URL || '/api/v1';
 
+export function getApiErrorMessage(err: unknown, fallback = 'Operation failed'): string {
+  const res = (err as { response?: { data?: { message?: string; errors?: Array<{ path: string; message: string }> } } })?.response?.data;
+  if (res?.errors?.length) {
+    return `${res.message || 'Validation failed'}: ${res.errors.map((e) => `${e.path} (${e.message})`).join(', ')}`;
+  }
+  return res?.message || (err instanceof Error ? err.message : fallback);
+}
+
 export const apiClient = axios.create({
   baseURL,
   withCredentials: true,

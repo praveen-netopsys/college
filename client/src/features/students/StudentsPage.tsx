@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Download, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAcademicYears, useDepartments, usePrograms, useStudents } from '../../api/hooks';
-import { apiClient } from '../../api/client';
+import { apiClient, getApiErrorMessage } from '../../api/client';
 import { DataTable } from '../../components/ui/DataTable';
 import { Badge, statusBadgeVariant } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
@@ -49,6 +49,8 @@ export function StudentsPage() {
     status: 'ACTIVE' as StudentStatus,
   });
 
+  const [actionError, setActionError] = useState('');
+
   const { data, isLoading } = useStudents({
     page,
     limit: 15,
@@ -74,23 +76,31 @@ export function StudentsPage() {
   const createMutation = useMutation({
     mutationFn: (payload: StudentForm) => apiClient.post('/students', payload),
     onSuccess: () => {
+      setActionError('');
       queryClient.invalidateQueries({ queryKey: ['students'] });
       setModalOpen(false);
       reset();
     },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Failed to admit student')),
   });
 
   const updateMutation = useMutation({
     mutationFn: () => apiClient.patch(`/students/${editingStudent!.id}`, editForm),
     onSuccess: () => {
+      setActionError('');
       queryClient.invalidateQueries({ queryKey: ['students'] });
       setEditingStudent(null);
     },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Failed to update student')),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiClient.delete(`/students/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['students'] }),
+    onSuccess: () => {
+      setActionError('');
+      queryClient.invalidateQueries({ queryKey: ['students'] });
+    },
+    onError: (err) => setActionError(getApiErrorMessage(err, 'Failed to delete student')),
   });
 
   const handleExport = async () => {
@@ -216,7 +226,23 @@ export function StudentsPage() {
           {canEdit && (
             <button
               type="button"
-              onClick={() => setModalOpen(true)}
+              onClick={() => {
+                setActionError('');
+                reset({
+                  fullName: '',
+                  email: '',
+                  phone: '',
+                  rollNumber: '',
+                  admissionNumber: '',
+                  departmentId: departments?.[0]?.id ?? '',
+                  programId: programs?.[0]?.id ?? '',
+                  academicYearId: academicYears?.find((a) => a.isCurrent)?.id ?? academicYears?.[0]?.id ?? '',
+                  currentSemester: 1,
+                  section: 'A',
+                  batch: '2025-2029',
+                });
+                setModalOpen(true);
+              }}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1D4ED8]"
             >
               <Plus className="h-4 w-4" /> Admit Student
@@ -224,6 +250,12 @@ export function StudentsPage() {
           )}
         </div>
       </div>
+
+      {actionError && !modalOpen && !editingStudent && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
+          {actionError}
+        </div>
+      )}
 
       <DataTable
         data={data?.items ?? []}
@@ -280,6 +312,11 @@ export function StudentsPage() {
         title="Admit New Student"
         subtitle="Creates a user login and provisions matching semester fee ledger."
       >
+        {actionError && (
+          <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+            {actionError}
+          </div>
+        )}
         <form
           onSubmit={handleSubmit((vals) => createMutation.mutate(vals))}
           className="grid gap-4 sm:grid-cols-2"
@@ -310,6 +347,9 @@ export function StudentsPage() {
               placeholder="25CSE010"
               className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
             />
+            {errors.rollNumber && (
+              <p className="text-xs text-rose-600">{errors.rollNumber.message}</p>
+            )}
           </div>
           <div>
             <label className="text-xs font-semibold text-slate-700">Admission No</label>
@@ -318,6 +358,9 @@ export function StudentsPage() {
               placeholder="ADM-2025-010"
               className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
             />
+            {errors.admissionNumber && (
+              <p className="text-xs text-rose-600">{errors.admissionNumber.message}</p>
+            )}
           </div>
           <div>
             <label className="text-xs font-semibold text-slate-700">Department</label>
@@ -411,6 +454,11 @@ export function StudentsPage() {
         title="Edit Student"
         subtitle={editingStudent ? `${editingStudent.rollNumber} • ${editingStudent.user.email}` : ''}
       >
+        {actionError && (
+          <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+            {actionError}
+          </div>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="text-xs font-semibold text-slate-700">Full Name</label>

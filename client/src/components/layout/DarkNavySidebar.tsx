@@ -17,6 +17,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import vizagLogo from '../../assets/vizag-sainik-logo.png';
 import { useAuthStore } from '../../store/authStore';
 import { useGlobalFilterStore } from '../../store/globalFilterStore';
 import { useAcademicYears } from '../../api/hooks';
@@ -140,7 +141,7 @@ export function DarkNavySidebar({ mobileOpen, onCloseMobile }: DarkNavySidebarPr
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex flex-col items-center border-b border-white/10 px-5 py-5 text-center relative">
+        <div className="relative flex flex-col items-center border-b border-white/10 px-4 py-4 text-center">
           <button
             type="button"
             onClick={onCloseMobile}
@@ -148,11 +149,14 @@ export function DarkNavySidebar({ mobileOpen, onCloseMobile }: DarkNavySidebarPr
           >
             <X className="h-5 w-5" />
           </button>
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#3B82F6] to-[#1D4ED8] text-white shadow-lg shadow-blue-600/30">
-            <GraduationCap className="h-6 w-6" />
+          <div className="flex w-full items-center justify-center rounded-xl bg-white px-3 py-2 shadow-md">
+            <img
+              src={vizagLogo}
+              alt="Vizag Sainik Academy"
+              className="h-11 w-auto object-contain"
+            />
           </div>
-          <p className="mt-2.5 text-base font-bold tracking-tight text-white">EduVista College</p>
-          <p className="text-[11px] font-medium tracking-wide text-slate-400">
+          <p className="mt-2 text-[11px] font-medium tracking-wide text-slate-400">
             Learn • Grow • Excel
           </p>
         </div>
@@ -203,7 +207,7 @@ export function DarkNavySidebar({ mobileOpen, onCloseMobile }: DarkNavySidebarPr
               ))}
             </select>
           </div>
-          <p className="text-center text-[11px] text-slate-500">© 2026 EduVista College</p>
+          <p className="text-center text-[11px] text-slate-500">© 2026 Vizag Sainik Academy</p>
         </div>
       </aside>
     </>
